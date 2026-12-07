@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Digit & Letter Predictor</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 400px;
+      margin: 40px auto;
+      text-align: center;
+    }
+    canvas {
+      border: 2px solid black;
+      background: black;
+      cursor: crosshair;
+      display: block;
+      margin: 15px auto;
+    }
+    button, input {
+      margin: 8px 4px;
+      padding: 8px 14px;
+      font-size: 15px;
+    }
+    #result {
+      font-size: 24px;
+      font-weight: bold;
+      margin-top: 15px;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Digit & Letter Predictor</h2>
+  <p>Draw a character (1–9 or A–Z) or upload an image:</p>
+
+  <!-- 1. File Upload Option -->
+  <input type="file" id="fileInput" accept="image/*">
+
+  <!-- 2. Drawing Canvas -->
+  <canvas id="canvas" width="280" height="280"></canvas>
+
+  <div>
+    <button onclick="clearCanvas()">Clear</button>
+    <button onclick="predict()">Predict</button>
+  </div>
+
+  <p id="result">Prediction: None</p>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    let isDrawing = false;
+    let model = null;
+
+    // Load the exported Python model weights
+    fetch("model_weights.json")
+      .then(response => response.json())
+      .then(data => { model = data; });
+
+    // Set up black background
+    function clearCanvas() {
+      ctx.fillStyle = "black";
+      ctx.fillRect(0, 0, 280, 280);
+      document.getElementById("result").textContent = "Prediction: None";
+    }
+    clearCanvas();
+
+    // Mouse drawing logic
+    canvas.onmousedown = () => { isDrawing = true; };
+    canvas.onmouseup = () => { isDrawing = false; ctx.beginPath(); };
+    canvas.onmousemove = (event) => {
+      if (!isDrawing) return;
+      ctx.lineWidth = 20;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "white";
+      ctx.lineTo(event.offsetX, event.offsetY);
+      ctx.stroke();
+    };
+
+    // File upload logic: draws uploaded image onto the canvas
+    document.getElementById("fileInput").onchange = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        clearCanvas();
+        ctx.drawImage(img, 0, 0, 280, 280);
+      };
+      img.src = URL.createObjectURL(event.target.files[0]);
+    };
+
+    // Run the Neural Network (Forward Pass)
+    function predict() {
+      if (!model) {
+        alert("Model is still loading!");
+        return;
+      }
+
+      // Shrink 280x280 canvas down to 28x28 pixels
+      const smallCanvas = document.createElement("canvas");
+      smallCanvas.width = 28;
+      smallCanvas.height = 28;
+      const smallCtx = smallCanvas.getContext("2d");
+      smallCtx.drawImage(canvas, 0, 0, 28, 28);
+
+      // Convert pixels into a 1D array of 784 values (0.0 to 1.0)
+      const pixelData = smallCtx.getImageData(0, 0, 28, 28).data;
+      let inputs = [];
+      for (let i = 0; i < pixelData.length; i += 4) {
+        inputs.push(pixelData[i] / 255.0);
+      }
+
+      // Pass inputs through each layer of weights and biases
+      for (let layer = 0; layer < model.weights.length; layer++) {
+        let weights = model.weights[layer];
+        let biases = model.biases[layer];
+        let outputs = [];
+
+        for (let node = 0; node < biases.length; node++) {
+          let sum = biases[node];
+          for (let i = 0; i < inputs.length; i++) {
+            sum += inputs[i] * weights[i][node];
+          }
+          // Apply ReLU activation on hidden layers
+          if (layer < model.weights.length - 1 && sum < 0) {
+            sum = 0;
+          }
+          outputs.push(sum);
+        }
+        inputs = outputs;
+      }
+
+      // Find the index with the highest score (standard linear search)
+      let maxIndex = 0;
+      for (let i = 1; i < inputs.length; i++) {
+        if (inputs[i] > inputs[maxIndex]) {
+          maxIndex = i;
+        }
+      }
+
+      document.getElementById("result").textContent = "Prediction: " + model.classes[maxIndex];
+    }
+  </script>
+
+</body>
+</html>
