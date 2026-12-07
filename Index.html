@@ -34,10 +34,9 @@
   <h2>Digit & Letter Predictor</h2>
   <p>Draw a character (1–9 or A–Z) or upload an image:</p>
 
-  <!-- 1. File Upload Option -->
+
   <input type="file" id="fileInput" accept="image/*">
 
-  <!-- 2. Drawing Canvas -->
   <canvas id="canvas" width="280" height="280"></canvas>
 
   <div>
@@ -53,12 +52,10 @@
     let isDrawing = false;
     let model = null;
 
-    // Load the exported Python model weights
     fetch("model_weights.json")
       .then(response => response.json())
       .then(data => { model = data; });
 
-    // Set up black background
     function clearCanvas() {
       ctx.fillStyle = "black";
       ctx.fillRect(0, 0, 280, 280);
@@ -66,7 +63,6 @@
     }
     clearCanvas();
 
-    // Mouse drawing logic
     canvas.onmousedown = () => { isDrawing = true; };
     canvas.onmouseup = () => { isDrawing = false; ctx.beginPath(); };
     canvas.onmousemove = (event) => {
@@ -78,7 +74,6 @@
       ctx.stroke();
     };
 
-    // File upload logic: draws uploaded image onto the canvas
     document.getElementById("fileInput").onchange = (event) => {
       const img = new Image();
       img.onload = () => {
@@ -88,28 +83,24 @@
       img.src = URL.createObjectURL(event.target.files[0]);
     };
 
-    // Run the Neural Network (Forward Pass)
     function predict() {
       if (!model) {
         alert("Model is still loading!");
         return;
       }
 
-      // Shrink 280x280 canvas down to 28x28 pixels
       const smallCanvas = document.createElement("canvas");
       smallCanvas.width = 28;
       smallCanvas.height = 28;
       const smallCtx = smallCanvas.getContext("2d");
       smallCtx.drawImage(canvas, 0, 0, 28, 28);
 
-      // Convert pixels into a 1D array of 784 values (0.0 to 1.0)
       const pixelData = smallCtx.getImageData(0, 0, 28, 28).data;
       let inputs = [];
       for (let i = 0; i < pixelData.length; i += 4) {
         inputs.push(pixelData[i] / 255.0);
       }
 
-      // Pass inputs through each layer of weights and biases
       for (let layer = 0; layer < model.weights.length; layer++) {
         let weights = model.weights[layer];
         let biases = model.biases[layer];
@@ -120,7 +111,6 @@
           for (let i = 0; i < inputs.length; i++) {
             sum += inputs[i] * weights[i][node];
           }
-          // Apply ReLU activation on hidden layers
           if (layer < model.weights.length - 1 && sum < 0) {
             sum = 0;
           }
@@ -129,7 +119,6 @@
         inputs = outputs;
       }
 
-      // Find the index with the highest score (standard linear search)
       let maxIndex = 0;
       for (let i = 1; i < inputs.length; i++) {
         if (inputs[i] > inputs[maxIndex]) {
